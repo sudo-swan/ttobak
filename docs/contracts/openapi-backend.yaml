@@ -408,7 +408,7 @@ components:
           example: R1_REGISTERED_PERSON
         spoken_name:
           type: string
-          description: 음성 브리핑용 생활어 상대명. 예 "아드님 김철수 님", "한국전력", "'대한정보통신'이라는 곳"
+          description: 음성 브리핑용 생활어 상대명. 예 "아드님 김철수 님", "한국전력", "'국민라이프'이라는 곳"
         facts:
           type: array
           description: 앱이 확실히 아는 사실. LLM 은 이 밖의 정보를 말하면 안 된다.
@@ -434,12 +434,13 @@ components:
 
     BriefingResponse:
       type: object
-      required: [user_id, user_name, items, remaining_count]
+      required: [user_id, user_name, items, remaining_count, unheard_count]
       properties:
         user_id: { type: integer }
         user_name: { type: string, example: 김영자 }
         items: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/BriefingItem" } }
-        remaining_count: { type: integer, description: 이번에 읽지 않은 미청취 건수 }
+        remaining_count: { type: integer, description: "이번에 읽어주고 남은 미청취 건수 (unheard_count - items 길이)" }
+        unheard_count: { type: integer, description: "뮤트 제외 후 미청취 알림 총 개수(countUnheard). 홈 화면 뱃지가 보는 값" }
 
     Counterparty:
       type: object
@@ -487,7 +488,7 @@ components:
       required: [text]
       properties:
         transaction_id: { type: integer, nullable: true }
-        text: { type: string, example: "'대한정보통신' 19,000원 출금이 무엇인지" }
+        text: { type: string, example: "'국민라이프' 19,000원 출금이 무엇인지" }
 
     PrepItemPayload:
       type: object

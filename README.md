@@ -1,70 +1,123 @@
 # 또박또박
 
-어르신이 창구에 가기 전에, 앱이 말로 미리 정리해주는 서비스. 2026 KB IT's Your Life 해커톤 (팀 유종의 미)
+어르신이 은행 창구에 가기 전에, 앱이 **대화로 용건을 미리 정리해 주는** 서비스입니다.
 
-> 어르신이 입출금 알림을 누르면 앱이 **말로 읽어주고**, 이어지는 질문을 **대화로 받고**, 앱이 못 푸는 것은 **창구 요약서**로 넘긴다.
-> 트랙: 디지털 금융약자 지원
+2026 KB IT's Your Life 해커톤 본선 **장려상** · 5인 팀 "유종의 미" · 2026.09.08 ~ 09.10
 
-세 가지 약속: **못 알아들어도 하려던 일에 도달한다** · **모르면 지어내지 않고 창구로 넘긴다** · **AI 에게 돈을 움직일 권한을 주지 않는다**
+| 1. 거래를 읽어줍니다 | 2. 모르면 모른다고 합니다 | 3. 중요한 건 다시 묻습니다 | 4. 창구 요약서로 넘깁니다 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/assets/readme/01-briefing.png" width="180" alt="입출금 내역을 음성으로 읽어주는 화면" /> | <img src="docs/assets/readme/02-ask.png" width="180" alt="알 수 없는 거래를 창구 질문 목록에 적어둘지 묻는 화면" /> | <img src="docs/assets/readme/03-confirm.png" width="180" alt="받는 사람과 금액을 확인하는 화면" /> | <img src="docs/assets/readme/04-summary.png" width="180" alt="직원에게 보여줄 6자리 번호가 있는 창구 요약서 화면" /> |
 
-## 팀원이라면 먼저
+어르신이 6자리 번호를 보여주면 직원은 정리된 용건을 바로 확인합니다.
 
-1. [docs/07-handoff.md](docs/07-handoff.md) — 지금 어디까지 됐고 내 파트에 뭐가 남았는지
-2. [docs/prompts/](docs/prompts/) — 내 파일을 복사해 Claude Code 첫 메시지로 붙여넣기
-3. 아래 빠른 시작으로 환경 부팅
+<img src="docs/assets/readme/05-staff.png" width="560" alt="직원용 요약서 상세 화면" />
 
-## 빠른 시작 (팀원용, 10분)
+<sub>화면 속 이름, 계좌, 거래는 모두 시연용 가상 데이터입니다.</sub>
 
-```bash
-# 0. 저장소 받기 + 키 준비
-git clone <repo> && cd hack
-cp .env.example .env          # OPENAI_API_KEY 채우기 (없으면 stub 모드로도 뜬다)
+## 문제
 
-# 1. DB
-docker compose -f infra/docker-compose.yml up -d mysql     # 시드 자동 적용
+어르신이 앱 대신 창구에 가는 이유를 세 가지로 봤습니다. 잘못 누를까 봐 겁이 나고, 어디를 눌러야 할지 모르고, 기계를 믿지 못합니다.
 
-# 2. 백엔드 (:8080)
-cd backend && ./gradlew bootRun          # Windows: .\gradlew.bat bootRun
-curl localhost:8080/api/users/1/briefing
+글씨를 키우는 것으로는 세 번째 이유가 해결되지 않습니다. 그래서 어르신을 앱 안에 붙잡아두지 않고, 앱이 할 수 있는 데까지 정리한 뒤 나머지는 창구 직원에게 넘기도록 만들었습니다.
 
-# 3. AI 서버 (:8000)
-cd ai-server && python -m venv .venv && .venv/Scripts/activate   # mac: source .venv/bin/activate
-pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000
-curl -X POST localhost:8000/ai/session/start -H "content-type: application/json" -d "{\"user_id\":1}"
+## 세 가지 원칙
 
-# 4. 프론트 (:5173)
-cd frontend && npm install && npm run dev
-# 브라우저: http://localhost:5173/mock/home → 푸시 배너 탭
-```
+### 1. 못 알아들어도 하려던 일에 도달한다
 
-전체를 컨테이너로: `docker compose -f infra/docker-compose.yml up --build`
+음성 인식 모델을 새로 학습하는 대신, 상용 음성 인식 앞뒤에 세 단계를 더했습니다.
 
-## 문서
+| 단계 | 처리 | 이유 |
+|---|---|---|
+| 듣기 전 | 말이 끊긴 뒤 2초를 기다림 (비교 기준 0.7초) | 문장 중간에 오래 쉬어도 잘리지 않도록 |
+| 인식할 때 | 거래 상대 이름과 별칭을 힌트로 전달 | 이름 같은 고유명사를 잘 알아듣도록 |
+| 인식한 뒤 | 글자를 자모로 쪼개 화면 속 후보와 비교 | 발음이 뭉개져도 무엇을 말했는지 찾도록 |
 
-| 문서 | 내용 |
-|---|---|
-| **[docs/07-handoff.md](docs/07-handoff.md)** | **현재 상태와 파트별 남은 일 — 여기부터 읽는다** |
-| **[docs/prompts/](docs/prompts/)** | **각자 AI 에 붙여넣을 프롬프트 5개** |
-| [docs/00-plan.md](docs/00-plan.md) | 전체 계획 (심사 전략·기술 결정·시간표) |
-| [docs/01-judging-strategy.md](docs/01-judging-strategy.md) | 심사기준별 점수 전략 |
-| [docs/02-proposal-revisions.md](docs/02-proposal-revisions.md) | 기획서 수정·추가 문안 |
-| [docs/03-demo-scenario.md](docs/03-demo-scenario.md) | 시연 대본 (개발의 북극성) |
-| [docs/04-roles-and-tasks.md](docs/04-roles-and-tasks.md) | 5명 역할별 체크리스트 + Claude Code 프롬프트 |
-| [docs/05-timeline.md](docs/05-timeline.md) | 2박3일 시간표·체크포인트 |
-| **[docs/08-talking-points.md](docs/08-talking-points.md)** | **발표에서 할 말 — 설계 결정과 그 이유, 예상 Q&A** |
-| [docs/06-presentation.md](docs/06-presentation.md) | PPT 구성·예상 Q&A |
-| [docs/contracts/](docs/contracts/) | API·상태 머신·분류 규칙·말투 정책·시드 (단일 진실) |
-| [CLAUDE.md](CLAUDE.md) | AI 코딩 공통 규칙 |
+비교 점수가 0.8 이상이면 선택하고, 0.6 이상이면 되묻고, 그보다 낮으면 버튼을 보여줍니다. 1위와 2위가 비슷하면 바로 정하지 않고 LLM이 고르게 합니다.
+
+### 2. 모르면 지어내지 않는다
+
+거래를 설명할 수 있는지는 LLM이 아니라 **규칙 엔진**이 판정합니다. LLM은 규칙 엔진이 넘긴 사실 안에서 문장만 만듭니다. 통장 기록만으로 알 수 없는 거래는 모른다고 말하고, 창구에서 물어볼 목록에 담습니다.
+
+### 3. AI가 돈을 움직이지 못한다
+
+이체를 실행하는 API를 만들지 않았습니다. 이체 요청은 어르신이 "맞아요"를 누르거나 말한 뒤에만 요약서에 담기고, 확인 표시가 없는 요청은 서버가 거절합니다.
+
+## 결과
+
+**팀원 녹음 비교** · 같은 녹음 파일과 같은 음성 인식 엔진으로 세 단계를 적용하기 전과 후를 비교했습니다.
+
+| | 적용 전 | 적용 후 |
+|---|:---:|:---:|
+| 용건까지 걸린 평균 시도 횟수 | 2.00 | **1.50** |
+| 하려던 일에 도달 | 9/10 | 9/10 |
+| 잘못된 상대·금액이 확정 단계로 간 경우 | 0건 | 0건 |
+
+팀원 5명이 어르신 말투로 녹음한 14건 중 비교할 수 있는 10건의 결과라 표본이 작습니다. 실패한 사례까지 [측정 기록](https://github.com/Sangwoo421/ttobak/blob/b5ee594973c34713a0a8369b7a06d159e169a9ae/docs/10-measurement-results.md)에 남겼습니다.
+
+**깨진 문장 200건** · 받침 탈락, 자음 혼동 같은 오류를 일부러 넣은 문장으로 후보 비교만 따로 시험했습니다. 엉뚱한 후보를 선택한 경우는 **0건**이었고, 확신이 없으면 되묻거나 버튼으로 넘어갔습니다. ([시험 코드](ai-server/tools/measure))
 
 ## 구조
 
-```
-frontend (Vue)  ──오디오/버튼──▶  ai-server (FastAPI)  ──REST──▶  backend (Spring Boot)  ── MySQL
-     │                                 │ STT / TTS / LLM
-     └──요약서 조회·직원 화면──────────────────────────────────▶  backend
+```mermaid
+flowchart LR
+    F["frontend<br/>Vue 3"] -->|음성 · 버튼| A["ai-server<br/>FastAPI"]
+    F -->|요약서 · 직원 화면| B["backend<br/>Spring Boot"]
+    A -->|거래 · 판정 · 요약서| B
+    A --> G["Gemini<br/>음성 인식 · 합성 · LLM"]
+    B --> D[("MySQL")]
 ```
 
-- **backend**: 데이터, 브리핑 선별, 확인 가능 여부 규칙 엔진, 창구 요약서, 직원 API
-- **ai-server**: 음성 대응 레이어(발화 종료 대기·어휘 힌트·후보 대조), 대화 상태 머신, 어르신 모드 말투, TTS
-- **frontend**: 스타뱅킹 진입 목업, 어르신 모드 화면, 직원용 요약서 화면
-- **tools/measure**: 레이어 적용 전/후 의도 도달률·오실행 측정
+| 구분 | 사용 기술 | 역할 |
+|---|---|---|
+| frontend | Vue 3, Vite, Pinia | 어르신 화면, 녹음, 직원 화면 |
+| ai-server | Python, FastAPI, RapidFuzz, Gemini | 음성 처리, 대화 흐름, 말투 |
+| backend | Java 17, Spring Boot 3.3, MyBatis, MySQL 8 | 거래 선별, 규칙 엔진, 요약서 |
+
+API 명세, 대화 상태, 분류 규칙은 [docs/contracts](docs/contracts)에 있습니다.
+
+## 팀
+
+| 이름 | 한 일 |
+|---|---|
+| 안상우 (팀장) | AI 서버 API 구성, Gemini 음성 인식·합성·LLM 연동, 음성 캐시, 대화 흐름 테스트, 깨진 문장 200건 시험 |
+| 고현준 | 음성 대응 단계와 대화 상태 설계, 백엔드 기반과 규칙 엔진, 간편 모드 화면, 녹음 비교 측정 |
+| 이성우 | 음성 대화 화면, 간편 로그인, 지점 대기표 |
+| 강두형 | 백엔드 예외 처리 구조, 요약서 상태 처리, 간편 모드 UI 개선 |
+| 조태석 | 직원용 요약서 목록·상세 화면, 빈 요약서 방지 |
+
+## 실행 방법
+
+### 화면만 보기 (키, DB 필요 없음)
+
+```bash
+cd frontend
+npm install
+VITE_USE_MOCK=true npm run dev
+```
+
+`http://localhost:5173`에서 PIN `123456`을 입력하고, 위에 뜨는 입금 알림을 누르면 시작합니다. 이 방식은 준비된 응답을 쓰기 때문에 소리는 나지 않습니다.
+
+### 전체 실행
+
+```bash
+cp .env.example .env     # 음성을 쓰려면 GEMINI_API_KEY 입력
+docker compose --env-file .env -f infra/docker-compose.yml --profile full up --build
+```
+
+### 테스트
+
+```bash
+cd ai-server
+pip install -r requirements.txt
+python -m pytest         # 154개
+
+cd ../frontend
+npm install
+npm test                 # 14개
+```
+
+## 한계
+
+- 실제 계좌와 영업점 번호표에는 연결하지 않았습니다. 거래와 대기표는 시연용 데이터입니다.
+- 실제 어르신이 아니라 팀원 녹음으로 측정했습니다.
+- 로그인은 시연용 PIN입니다. 실제 서비스라면 은행의 본인 인증으로 바꿔야 합니다.
